@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tic-Tac-Toe</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 16px 16px 88px;
+      font-family: system-ui, sans-serif;
+      background: #fff6cc;
+      color: #3b2f00;
+    }
+
+    main {
+      width: 100%;
+      max-width: 360px;
+      background: #fffdf2;
+      border: 2px solid #f2c200;
+      border-radius: 18px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 8px 24px #b8920033;
+    }
+
+    h1 {
+      margin: 0 0 18px;
+      font-size: 1.6rem;
+    }
+
+    input,
+    button {
+      font: inherit;
+      border-radius: 10px;
+      border: 2px solid #f2c200;
+      padding: 10px 14px;
+      color: inherit;
+    }
+
+    input {
+      background: #fff;
+      width: 100%;
+      min-width: 0;
+      text-align: center;
+    }
+
+    button {
+      background: #ffd21f;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: default;
+      opacity: .6;
+    }
+
+    button.plain {
+      background: transparent;
+    }
+
+    .stack {
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+    }
+
+    #code {
+      text-transform: uppercase;
+      letter-spacing: 4px;
+    }
+
+    #roomCode {
+      font-size: 2.4rem;
+      font-weight: 700;
+      letter-spacing: 8px;
+      margin: 8px 0;
+    }
+
+    .players {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .players span {
+      flex: 1;
+      padding: 8px;
+      border-radius: 10px;
+      border: 2px solid transparent;
+      overflow-wrap: anywhere;
+    }
+
+    .players span.active {
+      border-color: #f2c200;
+      background: #ffefa3;
+    }
+
+    #status {
+      min-height: 1.5em;
+      font-weight: 600;
+    }
+
+    #board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+
+    #board button {
+      aspect-ratio: 1;
+      padding: 0;
+      font-size: 2.6rem;
+      background: #fff1ad;
+      opacity: 1;
+    }
+
+    #chatBtn {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      width: 56px;
+      height: 56px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 1.5rem;
+    }
+
+    #badge {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #d9480f;
+    }
+
+    #chat {
+      width: 100%;
+      max-width: 360px;
+      scroll-margin-bottom: 88px;
+      background: #fffdf2;
+      border: 2px solid #f2c200;
+      border-radius: 14px;
+      padding: 10px;
+    }
+
+    #log {
+      height: 180px;
+      overflow-y: auto;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+
+    #log div {
+      margin: 4px 0;
+    }
+
+    #emojis {
+      display: flex;
+      justify-content: space-between;
+      margin: 8px 0;
+    }
+
+    #emojis button {
+      padding: 4px 6px;
+    }
+
+    #error {
+      color: #b42318;
+      min-height: 1.2em;
+      margin: 10px 0 0;
+    }
+  </style>
+</head>
+
+<body>
+  <main>
+    <h1>Tic-Tac-Toe</h1>
+
+    <section id="home" class="stack">
+      <input id="name" maxlength="14" placeholder="Your name" autocomplete="nickname">
+      <button id="create">Create Room</button>
+      <form id="joinForm" class="row">
+        <input id="code" maxlength="4" placeholder="CODE" autocomplete="off">
+        <button>Join</button>
+      </form>
+      <button id="bot" class="plain">🤖 Play with Bot</button>
+    </section>
+
+    <section id="waiting" class="stack" hidden>
+      <div>Share this code with your friend</div>
+      <div id="roomCode"></div>
+      <button id="copy">Copy Code</button>
+      <div>Waiting for opponent…</div>
+    </section>
+
+    <section id="game" hidden>
+      <div class="players"><span id="pX"></span><span id="pO"></span></div>
+      <div id="status" aria-live="polite"></div>
+      <div id="board"></div>
+      <button id="rematch" hidden>Rematch</button>
+    </section>
+
+    <button id="back" class="plain" hidden style="margin-top:12px">Leave</button>
+    <div id="error" aria-live="polite"></div>
+  </main>
+
+  <div id="chat" hidden>
+    <div id="log"></div>
+    <div id="emojis"></div>
+    <form id="chatForm" class="row">
+      <input id="msg" maxlength="200" placeholder="Message" autocomplete="off">
+      <button>Send</button>
+    </form>
+  </div>
+  <button id="chatBtn" aria-label="Chat" hidden>💬<span id="badge" hidden></span></button>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
+    let session = null, source = null, state = null, mine = 'X', bot = null, botTimer = null;
+
+    const cells = Array.from({ length: 9 }, (_, i) => {
+      const b = document.createElement('button');
+      b.setAttribute('aria-label', 'Cell ' + (i + 1));
+      b.onclick = () => play(i);
+      $('board').appendChild(b);
+      return b;
+    });
+
+    function show(screen) {
+      for (const id of ['home', 'waiting', 'game']) $(id).hidden = id !== screen;
+      $('back').hidden = screen === 'home';
+      const online = screen === 'game' && !bot;
+      $('chatBtn').hidden = !online;
+      if (!online) $('chat').hidden = true;
+    }
+
+    function render() {
+      if (state.players.length < 2) { $('roomCode').textContent = state.code; return show('waiting'); }
+      show('game');
+      for (const mark of ['X', 'O']) {
+        const p = state.players.find(p => p.mark === mark);
+        $('p' + mark).textContent = `${mark} · ${p.name}${mark === mine ? ' (you)' : ''}`;
+        $('p' + mark).className = !state.result && state.turn === mark ? 'active' : '';
+      }
+      const other = state.players.find(p => p.mark !== mine).name;
+      $('status').textContent =
+        state.result === 'draw' ? "It's a draw 🤝" :
+          state.result ? (state.result === mine ? 'You win 🎉' : `${other} wins`) :
+            state.turn === mine ? 'Your turn' : `${other}'s turn`;
+      cells.forEach((c, i) => {
+        c.textContent = state.board[i];
+        c.disabled = !!state.board[i] || !!state.result || state.turn !== mine;
+      });
+      const asked = state.rematch.includes(mine);
+      $('rematch').hidden = !state.result;
+      $('rematch').disabled = asked;
+      $('rematch').textContent = asked ? 'Waiting for opponent…' : state.rematch.length ? 'Accept Rematch' : 'Rematch';
+    }
+
+    async function api(action, data) {
+      try {
+        const res = await fetch('/api/' + action, { method: 'POST', body: JSON.stringify({ ...session, ...data }) });
+        const out = await res.json();
+        if (res.status === 404) reset();
+        $('error').textContent = out.error || '';
+        return out;
+      } catch {
+        $('error').textContent = 'Cannot reach the server.';
+        return { error: true };
+      }
+    }
+
+    async function enter(action) {
+      const name = $('name').value.trim();
+      if (!name) { $('error').textContent = 'Enter your name first.'; return $('name').focus(); }
+      $('create').disabled = true;
+      const out = await api(action, { name, code: $('code').value });
+      $('create').disabled = false;
+      if (out.error) return;
+      session = out;
+      mine = action === 'create' ? 'X' : null;
+      source = new EventSource(`/events?code=${out.code}&token=${out.token}`);
+      source.addEventListener('state', e => {
+        state = JSON.parse(e.data);
+        // Join takes whichever mark is free; the last player in the list is the newcomer.
+        if (!mine) mine = state.players[state.players.length - 1].mark;
+        render();
+      });
+      source.addEventListener('left', e => {
+        $('error').textContent = JSON.parse(e.data).name + ' left the room.';
+        $('log').textContent = '';
+      });
+      source.addEventListener('chat', e => {
+        const m = JSON.parse(e.data);
+        const line = document.createElement('div');
+        line.textContent = `${m.mark === mine ? 'You' : m.name}: ${m.text}`;
+        $('log').appendChild(line);
+        $('log').scrollTop = $('log').scrollHeight;
+        if ($('chat').hidden) $('badge').hidden = false;
+      });
+      source.onerror = () => {
+        if (source.readyState === EventSource.CLOSED) { reset(); $('error').textContent = 'Connection lost.'; }
+      };
+    }
+
+    function reset() {
+      clearTimeout(botTimer);
+      if (source) source.close();
+      source = session = state = bot = null;
+      $('log').textContent = '';
+      $('badge').hidden = true;
+      show('home');
+    }
+
+    function winner(board) {
+      const line = LINES.find(([a, b, c]) => board[a] && board[a] === board[b] && board[a] === board[c]);
+      return line ? board[line[0]] : board.every(Boolean) ? 'draw' : null;
+    }
+
+    // Win if possible, else block. Otherwise usually centre/corner, sometimes random so it can be beaten.
+    function botMove(board) {
+      const free = board.map((v, i) => v ? null : i).filter(i => i !== null);
+      for (const mark of ['O', 'X']) {
+        const hit = free.find(i => winner(board.map((v, j) => j === i ? mark : v)) === mark);
+        if (hit !== undefined) return hit;
+      }
+      const good = [4, 0, 2, 6, 8].filter(i => free.includes(i));
+      const pool = good.length && Math.random() < 0.7 ? (good[0] === 4 ? [4] : good) : free;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function place(i) {
+      state.board[i] = state.turn;
+      state.result = winner(state.board);
+      if (!state.result) state.turn = state.turn === 'X' ? 'O' : 'X';
+      render();
+      if (!state.result && state.turn === 'O') botTimer = setTimeout(() => place(botMove(state.board)), 450);
+    }
+
+    function botGame() {
+      clearTimeout(botTimer);
+      bot.starter = bot.starter === 'X' ? 'O' : 'X';
+      state = {
+        board: Array(9).fill(''), turn: bot.starter, result: null, rematch: [],
+        players: [{ name: bot.name, mark: 'X' }, { name: 'Bot 🤖', mark: 'O' }]
+      };
+      render();
+      if (state.turn === 'O') botTimer = setTimeout(() => place(botMove(state.board)), 450);
+    }
+
+    function play(i) {
+      if (!bot) return api('move', { cell: i });
+      if (state.turn === 'X' && !state.result && !state.board[i]) place(i);
+    }
+
+    $('create').onclick = () => enter('create');
+    $('joinForm').onsubmit = e => { e.preventDefault(); enter('join'); };
+    $('bot').onclick = () => {
+      const name = $('name').value.trim();
+      if (!name) { $('error').textContent = 'Enter your name first.'; return $('name').focus(); }
+      $('error').textContent = '';
+      mine = 'X';
+      bot = { name, starter: null };
+      botGame();
+    };
+    $('rematch').onclick = () => bot ? botGame() : api('rematch');
+    $('back').onclick = async () => { if (session) await api('leave'); $('error').textContent = ''; reset(); };
+    $('copy').onclick = async () => {
+      try { await navigator.clipboard.writeText(state.code); $('copy').textContent = 'Copied ✓'; }
+      catch { $('copy').textContent = 'Copy not available'; }
+      setTimeout(() => $('copy').textContent = 'Copy Code', 1500);
+    };
+    $('chatBtn').onclick = () => {
+      $('chat').hidden = !$('chat').hidden;
+      $('badge').hidden = true;
+      if (!$('chat').hidden) $('chat').scrollIntoView({ block: 'end' });
+    };
+    for (const emoji of ['😂', '😎', '😭', '🔥', '👍', '😡', '🎉']) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = emoji;
+      b.onclick = () => { $('msg').value += emoji; $('msg').focus(); };
+      $('emojis').appendChild(b);
+    }
+    $('chatForm').onsubmit = e => {
+      e.preventDefault();
+      const text = $('msg').value.trim();
+      if (text) api('chat', { text });
+      $('msg').value = '';
+    };
+  </script>
+</body>
+
+</html>
